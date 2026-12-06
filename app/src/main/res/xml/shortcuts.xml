@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_camera"
+        android:shortcutId="capture"
+        android:shortcutLongLabel="@string/shortcut_capture_long"
+        android:shortcutShortLabel="@string/shortcut_capture_short">
+        <intent
+            android:action="com.vibe.photomemo.action.CAPTURE"
+            android:targetClass="com.vibe.photomemo.MainActivity"
+            android:targetPackage="com.vibe.photomemo" />
+    </shortcut>
+</shortcuts>

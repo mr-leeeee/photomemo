@@ -1,0 +1,182 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.vibe.photomemo.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.vibe.photomemo.data.Entry
+import com.vibe.photomemo.data.Series
+import com.vibe.photomemo.media.PhotoStore
+import com.vibe.photomemo.util.formatMillis
+
+@Composable
+fun SeriesDetailScreen(
+    series: Series,
+    entries: List<Entry>,
+    onBack: () -> Unit,
+    onAdd: () -> Unit,
+    onOpen: (String) -> Unit,
+    onDelete: () -> Unit,
+    onCompare: (String) -> Unit = {},
+) {
+    val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(series.title) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로")
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onAdd) { Text("사진 추가") }
+                    IconButton(onClick = { confirmDelete = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "묶음 삭제")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        if (entries.isEmpty()) {
+            Column(
+                Modifier.fillMaxSize().padding(padding),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("아직 사진이 없습니다.", style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = onAdd) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("사진 추가")
+                }
+            }
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                    Card(onClick = { onOpen(entry.id) }, modifier = Modifier.width(280.dp)) {
+                        Column {
+                            AsyncImage(
+                                model = PhotoStore.thumbFile(context, entry),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(240.dp)
+                                    .clickable { viewerIndex = index },
+                                contentScale = ContentScale.Crop,
+                            )
+                            Column(
+                                Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(formatMillis(entry.takenAt), style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    entry.place.ifBlank { "위치 정보 없음" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (entry.note.isNotBlank()) {
+                                    Text(
+                                        entry.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    OutlinedCard(onClick = onAdd, modifier = Modifier.width(160.dp).height(240.dp)) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Add, contentDescription = null)
+                                Text("사진 추가", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("묶음을 삭제할까요?") },
+            text = { Text("사진은 그대로 남고 비교 묶음만 해제됩니다.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) { Text("삭제") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("취소") }
+            },
+        )
+    }
+
+    viewerIndex?.let { index ->
+        PhotoViewer(
+            entries = entries,
+            startIndex = index,
+            onDismiss = { viewerIndex = null },
+            onCompare = { id ->
+                viewerIndex = null
+                onCompare(id)
+            },
+        )
+    }
+}

@@ -1,0 +1,18 @@
+package com.vibe.photomemo.ui
+
+import com.vibe.photomemo.data.Entry
+
+sealed interface Screen {
+    data object Home : Screen
+    data object Backup : Screen
+    data class Detail(val id: String) : Screen
+    data class Edit(
+        val id: String?,
+        val draft: Entry,
+        val isNew: Boolean,
+        val suggestedSeriesTitle: String? = null,
+    ) : Screen
+    data class SeriesDetail(val id: String) : Screen
+    data class Compare(val seriesId: String, val entryId: String) : Screen
+    data class Capture(val seriesId: String?, val newSeriesTitle: String?) : Screen
+}

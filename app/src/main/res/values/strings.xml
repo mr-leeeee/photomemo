@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">사진메모</string>
+    <string name="shortcut_capture_short">사진 찍기</string>
+    <string name="shortcut_capture_long">새 사진 기록 만들기</string>
+</resources>
