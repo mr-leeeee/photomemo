@@ -96,6 +96,7 @@ fun HomeScreen(
     var showPhoto by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var showCaptureMode by remember { mutableStateOf(false) }
+    var showAddChoice by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var captureMode by remember { mutableStateOf(CaptureMode.get(context)) }
 
@@ -178,7 +179,7 @@ fun HomeScreen(
                     Text("비교 촬영")
                 }
                 ExtendedFloatingActionButton(
-                    onClick = onCapture,
+                    onClick = { showAddChoice = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("사진") },
                 )
@@ -242,6 +243,20 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showAddChoice) {
+        AlertDialog(
+            onDismissRequest = { showAddChoice = false },
+            title = { Text("사진 추가") },
+            text = { Text("어디서 사진을 가져올까요?") },
+            confirmButton = {
+                TextButton(onClick = { showAddChoice = false; onImport() }) { Text("갤러리") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddChoice = false; onCapture() }) { Text("카메라") }
+            },
+        )
     }
 }
 

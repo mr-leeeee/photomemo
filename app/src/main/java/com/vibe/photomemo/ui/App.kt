@@ -186,23 +186,10 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
     }
 
     val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        busy = true
-        scope.launch {
-            try {
-                val count = vm.importPhotos(uris)
-                tell(
-                    if (count > 0) "사진 ${count}장을 가져왔습니다. 촬영 시각과 위치를 확인하세요."
-                    else "가져온 사진이 없습니다",
-                )
-            } catch (e: Exception) {
-                tell("가져오기 실패: ${e.message}")
-            } finally {
-                busy = false
-            }
-        }
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        vm.go(Screen.Adjust(uri))
     }
 
     val folderLauncher = rememberLauncherForActivityResult(
@@ -235,6 +222,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 vm.go(if (current.isNew) Screen.Home else Screen.Detail(current.draft.id))
             }
             is Screen.SeriesDetail -> vm.go(Screen.Home)
+            is Screen.Adjust -> vm.go(Screen.Home)
             is Screen.Compare -> vm.go(Screen.SeriesDetail(current.seriesId))
             is Screen.Capture -> vm.go(
                 if (current.seriesId != null) Screen.SeriesDetail(current.seriesId) else Screen.Home,
@@ -261,6 +249,30 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 onExport = {
                     val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                     exportLauncher.launch("photomemo-$stamp.zip")
+                },
+            )
+
+            is Screen.Adjust -> GalleryAdjustScreen(
+                uri = current.uri,
+                onCancel = { vm.go(Screen.Home) },
+                onSave = { rotate, scale ->
+                    if (!busy) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val count = vm.importPhotos(listOf(current.uri), rotate, scale)
+                                tell(
+                                    if (count > 0) "사진 ${count}장을 가져왔습니다. 촬영 시각과 위치를 확인하세요."
+                                    else "가져온 사진이 없습니다",
+                                )
+                            } catch (e: Exception) {
+                                tell("가져오기 실패: ${e.message}")
+                            } finally {
+                                busy = false
+                                vm.go(Screen.Home)
+                            }
+                        }
+                    }
                 },
             )
 

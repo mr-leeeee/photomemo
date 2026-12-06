@@ -123,24 +123,29 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) { PhotoStore.deleteFiles(context, entry) }
     }
 
-    /** 갤러리에서 고른 사진들을 기록으로 추가한다. */
-    suspend fun importPhotos(uris: List<Uri>): Int {
+    /** 갤러리에서 고른 사진들을 기록으로 추가한다. 회전·배율이 있으면 사진에 구워서 저장한다. */
+    suspend fun importPhotos(uris: List<Uri>, rotate: Float = 0f, scale: Float = 1f): Int {
         val entries = withContext(Dispatchers.IO) {
-            uris.mapNotNull { uri -> runCatching { importOne(uri) }.getOrNull() }
+            uris.mapNotNull { uri -> runCatching { importOne(uri, rotate, scale) }.getOrNull() }
         }
         if (entries.isEmpty()) return 0
         return mutate { data -> data.copy(entries = data.entries + entries) to entries.size }
     }
 
-    private suspend fun importOne(uri: Uri): Entry {
+    private suspend fun importOne(uri: Uri, rotate: Float, scale: Float): Entry {
         val mime = context.contentResolver.getType(uri)
         val id = UUID.randomUUID().toString()
-        val name = "$id.${PhotoStore.extensionFor(mime)}"
+        val transformed = rotate % 360f != 0f || scale != 1f
+        val name = if (transformed) "$id.jpg" else "$id.${PhotoStore.extensionFor(mime)}"
         val target = File(PhotoStore.dir(context), name)
         try {
-            val input = context.contentResolver.openInputStream(uri)
-                ?: error("사진을 열 수 없습니다")
-            input.use { src -> target.outputStream().use { src.copyTo(it) } }
+            if (transformed) {
+                PhotoStore.writeTransformed(context, uri, target, rotate, scale)
+            } else {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("사진을 열 수 없습니다")
+                input.use { src -> target.outputStream().use { src.copyTo(it) } }
+            }
             if (target.length() == 0L) error("빈 사진 파일입니다")
             val info = PhotoStore.readInfo(target)
             // 가져온 사진은 촬영 장소가 아니므로 마지막Known 위치를 쓰지 않는다.

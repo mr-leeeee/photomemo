@@ -127,6 +127,47 @@ object PhotoStore {
         if (dst.exists()) dst.name else null
     }
 
+    /** 갤러리에서 고른 사진을 회전·배율을 적용해 JPEG로 저장한다. */
+    fun writeTransformed(context: Context, uri: Uri, target: File, rotateDegrees: Float, scale: Float) {
+        // 큰 사진은 표시할 때 필요한 크기로 줄여 디코드해 OOM을 피한다.
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 4096 || bounds.outHeight / (sample * 2) >= 4096) sample *= 2
+        val bitmap = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: error("사진을 열 수 없습니다")
+        try {
+            // EXIF 회전 정보를 먼저 적용해 세로 사진이 눕지 않게 한다.
+            val orientation = context.contentResolver.openInputStream(uri)?.use {
+                runCatching {
+                    ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+            }
+            val exifRotate = when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+            val cx = bitmap.width / 2f
+            val cy = bitmap.height / 2f
+            val matrix = Matrix().apply {
+                postRotate(exifRotate)
+                postRotate(rotateDegrees, cx, cy)
+                postScale(scale, scale, cx, cy)
+            }
+            val out = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            try {
+                target.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            } finally {
+                if (out !== bitmap) out.recycle()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     /** 갤러리에서 가져온 파일의 확장자 결정. */
     fun extensionFor(mime: String?): String = when (mime?.lowercase()) {
         "image/png" -> "png"
