@@ -250,7 +250,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 data = data,
                 onOpen = { vm.go(Screen.Detail(it)) },
                 onCapture = { startCapture(null) },
-                onCompare = { vm.go(Screen.Compare(it.seriesId)) }
+                onCompare = { startCapture(null, "새 비교 묶음") },
                 onOpenSeries = { vm.go(Screen.SeriesDetail(it)) },
                 onImport = {
                     importLauncher.launch(
@@ -474,7 +474,5 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
             }
         }
     }
-
-    if (showComparePicker) {
-    }
 }
+
