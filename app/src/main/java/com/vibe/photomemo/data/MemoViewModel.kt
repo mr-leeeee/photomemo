@@ -123,16 +123,21 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) { PhotoStore.deleteFiles(context, entry) }
     }
 
-    /** 갤러리에서 고른 사진들을 기록으로 추가한다. 회전·배율이 있으면 사진에 구워서 저장한다. */
-    suspend fun importPhotos(uris: List<Uri>, rotate: Float = 0f, scale: Float = 1f): Int {
+    /** 갤러리에서 고른 사진들을 기록으로 추가한다. seriesId가 있으면 그 비교 묶음에 넣는다. */
+    suspend fun importPhotos(
+        uris: List<Uri>,
+        rotate: Float = 0f,
+        scale: Float = 1f,
+        seriesId: String? = null,
+    ): Int {
         val entries = withContext(Dispatchers.IO) {
-            uris.mapNotNull { uri -> runCatching { importOne(uri, rotate, scale) }.getOrNull() }
+            uris.mapNotNull { uri -> runCatching { importOne(uri, rotate, scale, seriesId) }.getOrNull() }
         }
         if (entries.isEmpty()) return 0
         return mutate { data -> data.copy(entries = data.entries + entries) to entries.size }
     }
 
-    private suspend fun importOne(uri: Uri, rotate: Float, scale: Float): Entry {
+    private suspend fun importOne(uri: Uri, rotate: Float, scale: Float, seriesId: String?): Entry {
         val mime = context.contentResolver.getType(uri)
         val id = UUID.randomUUID().toString()
         val transformed = rotate % 360f != 0f || scale != 1f
@@ -164,6 +169,7 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
                 lng = location?.second,
                 place = location?.let { PhotoStore.place(context, it.first, it.second) } ?: "",
                 source = "import",
+                seriesId = seriesId,
             )
             return entry.copy(thumb = PhotoStore.makeThumb(context, entry))
         } catch (e: Exception) {

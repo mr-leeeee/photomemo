@@ -61,6 +61,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
     var pendingNewSeriesTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedSeries by remember { mutableStateOf<String?>(null) }
     var requestedNewSeriesTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingImportSeriesId by remember { mutableStateOf<String?>(null) }
     var backupVersion by remember { mutableStateOf(0) }
 
     fun tell(text: String) {
@@ -189,7 +190,8 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        vm.go(Screen.Adjust(uri))
+        vm.go(Screen.Adjust(uri, pendingImportSeriesId))
+        pendingImportSeriesId = null
     }
 
     val folderLauncher = rememberLauncherForActivityResult(
@@ -222,7 +224,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 vm.go(if (current.isNew) Screen.Home else Screen.Detail(current.draft.id))
             }
             is Screen.SeriesDetail -> vm.go(Screen.Home)
-            is Screen.Adjust -> vm.go(Screen.Home)
+            is Screen.Adjust -> vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
             is Screen.Compare -> vm.go(Screen.SeriesDetail(current.seriesId))
             is Screen.Capture -> vm.go(
                 if (current.seriesId != null) Screen.SeriesDetail(current.seriesId) else Screen.Home,
@@ -241,6 +243,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 onCompare = { startCapture(null, "새 비교 묶음") },
                 onOpenSeries = { vm.go(Screen.SeriesDetail(it)) },
                 onImport = {
+                    pendingImportSeriesId = null
                     importLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )
@@ -254,13 +257,15 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
 
             is Screen.Adjust -> GalleryAdjustScreen(
                 uri = current.uri,
-                onCancel = { vm.go(Screen.Home) },
+                onCancel = {
+                    vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
+                },
                 onSave = { rotate, scale ->
                     if (!busy) {
                         busy = true
                         scope.launch {
                             try {
-                                val count = vm.importPhotos(listOf(current.uri), rotate, scale)
+                                val count = vm.importPhotos(listOf(current.uri), rotate, scale, current.seriesId)
                                 tell(
                                     if (count > 0) "사진 ${count}장을 가져왔습니다. 촬영 시각과 위치를 확인하세요."
                                     else "가져온 사진이 없습니다",
@@ -269,7 +274,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                                 tell("가져오기 실패: ${e.message}")
                             } finally {
                                 busy = false
-                                vm.go(Screen.Home)
+                                vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
                             }
                         }
                     }
@@ -411,7 +416,13 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                         series = series,
                         entries = entries,
                         onBack = { vm.go(Screen.Home) },
-                        onAdd = { startCapture(series.id) },
+                        onAddCapture = { startCapture(series.id) },
+                        onAddGallery = {
+                            pendingImportSeriesId = series.id
+                            importLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
                         onOpen = { vm.go(Screen.Detail(it)) },
                         onCompare = { vm.go(Screen.Compare(series.id, it)) },
                         onDelete = {

@@ -55,14 +55,18 @@ fun SeriesDetailScreen(
     series: Series,
     entries: List<Entry>,
     onBack: () -> Unit,
-    onAdd: () -> Unit,
+    onAddCapture: () -> Unit,
+    onAddGallery: () -> Unit,
     onOpen: (String) -> Unit,
     onDelete: () -> Unit,
     onCompare: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    var showAddChoice by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+
+    val openAddChoice: () -> Unit = { showAddChoice = true }
 
     Scaffold(
         topBar = {
@@ -74,7 +78,7 @@ fun SeriesDetailScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onAdd) { Text("사진 추가") }
+                    TextButton(onClick = openAddChoice) { Text("사진 추가") }
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = "묶음 삭제")
                     }
@@ -90,7 +94,7 @@ fun SeriesDetailScreen(
             ) {
                 Text("아직 사진이 없습니다.", style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onAdd) {
+                OutlinedButton(onClick = openAddChoice) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text("사진 추가")
@@ -138,7 +142,7 @@ fun SeriesDetailScreen(
                     }
                 }
                 item {
-                    OutlinedCard(onClick = onAdd, modifier = Modifier.width(160.dp).height(240.dp)) {
+                    OutlinedCard(onClick = openAddChoice, modifier = Modifier.width(160.dp).height(240.dp)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Filled.Add, contentDescription = null)
@@ -149,6 +153,20 @@ fun SeriesDetailScreen(
                 }
             }
         }
+    }
+
+    if (showAddChoice) {
+        AlertDialog(
+            onDismissRequest = { showAddChoice = false },
+            title = { Text("사진 추가") },
+            text = { Text("어디서 사진을 가져올까요?") },
+            confirmButton = {
+                TextButton(onClick = { showAddChoice = false; onAddGallery() }) { Text("갤러리") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddChoice = false; onAddCapture() }) { Text("촬영") }
+            },
+        )
     }
 
     if (confirmDelete) {
