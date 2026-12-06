@@ -62,6 +62,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
     var requestedSeries by remember { mutableStateOf<String?>(null) }
     var requestedNewSeriesTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImportSeriesId by remember { mutableStateOf<String?>(null) }
+    var pendingImportBaseId by remember { mutableStateOf<String?>(null) }
     var backupVersion by remember { mutableStateOf(0) }
 
     fun tell(text: String) {
@@ -190,8 +191,9 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        vm.go(Screen.Adjust(uri, pendingImportSeriesId))
+        vm.go(Screen.Adjust(uri, pendingImportSeriesId, pendingImportBaseId))
         pendingImportSeriesId = null
+        pendingImportBaseId = null
     }
 
     val folderLauncher = rememberLauncherForActivityResult(
@@ -244,6 +246,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 onOpenSeries = { vm.go(Screen.SeriesDetail(it)) },
                 onImport = {
                     pendingImportSeriesId = null
+                    pendingImportBaseId = null
                     importLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )
@@ -255,31 +258,50 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 },
             )
 
-            is Screen.Adjust -> GalleryAdjustScreen(
-                uri = current.uri,
-                onCancel = {
-                    vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
-                },
-                onSave = { rotate, scale ->
-                    if (!busy) {
-                        busy = true
-                        scope.launch {
-                            try {
-                                val count = vm.importPhotos(listOf(current.uri), rotate, scale, current.seriesId)
-                                tell(
-                                    if (count > 0) "사진 ${count}장을 가져왔습니다. 촬영 시각과 위치를 확인하세요."
-                                    else "가져온 사진이 없습니다",
-                                )
-                            } catch (e: Exception) {
-                                tell("가져오기 실패: ${e.message}")
-                            } finally {
-                                busy = false
-                                vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
+            is Screen.Adjust -> {
+                val baseEntry = current.baseId?.let { id -> data.entries.firstOrNull { it.id == id } }
+                GalleryAdjustScreen(
+                    uri = current.uri,
+                    base = baseEntry,
+                    onCancel = {
+                        vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
+                    },
+                    onSave = { offsetX, offsetY, scale, rotate ->
+                        if (!busy) {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val imported = if (baseEntry != null) {
+                                        // 기준 사진에 맞춘 정렬값을 저장하므로 원본 사진을 그대로 가져온다.
+                                        vm.importPhotos(listOf(current.uri), seriesId = current.seriesId)
+                                    } else {
+                                        vm.importPhotos(
+                                            listOf(current.uri),
+                                            rotate = rotate,
+                                            scale = scale,
+                                            seriesId = current.seriesId,
+                                        )
+                                    }
+                                    if (baseEntry != null) {
+                                        imported.forEach {
+                                            vm.saveAlignment(it, baseEntry.id, offsetX, offsetY, scale, rotate)
+                                        }
+                                    }
+                                    tell(
+                                        if (imported.isNotEmpty()) "사진 ${imported.size}장을 가져왔습니다. 촬영 시각과 위치를 확인하세요."
+                                        else "가져온 사진이 없습니다",
+                                    )
+                                } catch (e: Exception) {
+                                    tell("가져오기 실패: ${e.message}")
+                                } finally {
+                                    busy = false
+                                    vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
+                                }
                             }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
 
             Screen.Backup -> BackupScreen(
                 version = backupVersion,
@@ -419,6 +441,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                         onAddCapture = { startCapture(series.id) },
                         onAddGallery = {
                             pendingImportSeriesId = series.id
+                            pendingImportBaseId = entries.firstOrNull()?.id
                             importLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )

@@ -129,12 +129,12 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         rotate: Float = 0f,
         scale: Float = 1f,
         seriesId: String? = null,
-    ): Int {
+    ): List<Entry> {
         val entries = withContext(Dispatchers.IO) {
             uris.mapNotNull { uri -> runCatching { importOne(uri, rotate, scale, seriesId) }.getOrNull() }
         }
-        if (entries.isEmpty()) return 0
-        return mutate { data -> data.copy(entries = data.entries + entries) to entries.size }
+        if (entries.isEmpty()) return emptyList()
+        return mutate { data -> data.copy(entries = data.entries + entries) to entries }
     }
 
     private suspend fun importOne(uri: Uri, rotate: Float, scale: Float, seriesId: String?): Entry {
