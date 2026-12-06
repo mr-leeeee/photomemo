@@ -455,6 +455,13 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                                     .onFailure { tell("삭제 실패: ${it.message}") }
                             }
                         },
+                        onDeleteEntry = {
+                            scope.launch {
+                                runCatching { vm.deleteEntry(it) }
+                                    .onSuccess { tell("사진을 삭제했습니다") }
+                                    .onFailure { tell("삭제 실패: ${it.message}") }
+                            }
+                        },
                     )
                 }
             }

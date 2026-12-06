@@ -108,6 +108,20 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) { PhotoStore.deleteFiles(context, entry) }
     }
 
+    /** 시리즈 내 개별 사진 삭제. 정렬값도 함께 정리한다. */
+    suspend fun deleteEntry(entryId: String) {
+        val deleted = data.value.entries.find { it.id == entryId } ?: return
+        mutate { data ->
+            val entries = data.entries.filterNot { it.id == entryId }
+            val used = entries.mapNotNull { it.seriesId }.toSet()
+            data.copy(
+                entries = entries,
+                series = data.series.filter { it.id in used },
+            ) to Unit
+        }
+        withContext(Dispatchers.IO) { PhotoStore.deleteFiles(context, deleted) }
+    }
+
     suspend fun deleteSeries(seriesId: String) {
         mutate { data ->
             data.copy(

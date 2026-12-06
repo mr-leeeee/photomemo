@@ -59,11 +59,13 @@ fun SeriesDetailScreen(
     onAddGallery: () -> Unit,
     onOpen: (String) -> Unit,
     onDelete: () -> Unit,
+    onDeleteEntry: (String) -> Unit = {},
     onCompare: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     var showAddChoice by remember { mutableStateOf(false) }
+    var entryToDelete by remember { mutableStateOf<String?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     val openAddChoice: () -> Unit = { showAddChoice = true }
@@ -107,17 +109,31 @@ fun SeriesDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                    Card(onClick = { onOpen(entry.id) }, modifier = Modifier.width(280.dp)) {
+                    Card(
+                        modifier = Modifier
+                            .width(280.dp)
+                            .clickable { viewerIndex = index },
+                    ) {
                         Column {
-                            AsyncImage(
-                                model = PhotoStore.thumbFile(context, entry),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(240.dp)
-                                    .clickable { viewerIndex = index },
-                                contentScale = ContentScale.Crop,
-                            )
+                            Box(Modifier.fillMaxWidth()) {
+                                AsyncImage(
+                                    model = PhotoStore.thumbFile(context, entry),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(240.dp)
+                                        .clickable { viewerIndex = index },
+                                    contentScale = ContentScale.Crop,
+                                )
+                                IconButton(
+                                    onClick = {
+                                        entryToDelete = entry.id
+                                    },
+                                    modifier = Modifier.align(Alignment.TopEnd),
+                                ) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "삭제")
+                                }
+                            }
                             Column(
                                 Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -194,6 +210,23 @@ fun SeriesDetailScreen(
             onCompare = { id ->
                 viewerIndex = null
                 onCompare(id)
+            },
+        )
+    }
+
+    if (entryToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { entryToDelete = null },
+            title = { Text("사진을 삭제할까요?") },
+            text = { Text("삭제한 사진은 시리즈에서 제외되고, 겹쳐보기 정렬값도 초기화됩니다.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    entryToDelete?.let { onDeleteEntry(it) }
+                    entryToDelete = null
+                }) { Text("삭제") }
+            },
+            dismissButton = {
+                TextButton(onClick = { entryToDelete = null }) { Text("취소") }
             },
         )
     }
