@@ -86,6 +86,7 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     onCapture: () -> Unit,
     onCompare: () -> Unit,
+    onCompareGallery: () -> Unit,
     onOpenSeries: (String) -> Unit,
     onImport: () -> Unit,
     onBackup: () -> Unit,
@@ -97,6 +98,7 @@ fun HomeScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showCaptureMode by remember { mutableStateOf(false) }
     var showAddChoice by remember { mutableStateOf(false) }
+    var showCompareChoice by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var captureMode by remember { mutableStateOf(CaptureMode.get(context)) }
 
@@ -151,7 +153,7 @@ fun HomeScreen(
                             )
                             DropdownMenuItem(
                                 text = { Text("비교 촬영") },
-                                onClick = { menuOpen = false; onCompare() },
+                                onClick = { menuOpen = false; showCompareChoice = true },
                             )
                             DropdownMenuItem(
                                 text = { Text("사진 찍기") },
@@ -172,7 +174,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ExtendedFloatingActionButton(
-                    onClick = onCompare,
+                    onClick = { showCompareChoice = true },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
@@ -255,6 +257,20 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddChoice = false; onCapture() }) { Text("카메라") }
+            },
+        )
+    }
+
+    if (showCompareChoice) {
+        AlertDialog(
+            onDismissRequest = { showCompareChoice = false },
+            title = { Text("비교 촬영") },
+            text = { Text("새 비교 묶음을 무엇으로 시작할까요?") },
+            confirmButton = {
+                TextButton(onClick = { showCompareChoice = false; onCompareGallery() }) { Text("갤러리") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCompareChoice = false; onCompare() }) { Text("촬영") }
             },
         )
     }

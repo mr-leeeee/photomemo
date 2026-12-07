@@ -143,12 +143,19 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         rotate: Float = 0f,
         scale: Float = 1f,
         seriesId: String? = null,
+        newSeriesTitle: String? = null,
     ): List<Entry> {
         val entries = withContext(Dispatchers.IO) {
             uris.mapNotNull { uri -> runCatching { importOne(uri, rotate, scale, seriesId) }.getOrNull() }
         }
         if (entries.isEmpty()) return emptyList()
-        return mutate { data -> data.copy(entries = data.entries + entries) to entries }
+        return mutate { data ->
+            val series = newSeriesTitle?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                Series(UUID.randomUUID().toString(), it, System.currentTimeMillis())
+            }
+            val added = if (series != null) entries.map { it.copy(seriesId = series.id) } else entries
+            data.copy(entries = data.entries + added, series = data.series + listOfNotNull(series)) to added
+        }
     }
 
     private suspend fun importOne(uri: Uri, rotate: Float, scale: Float, seriesId: String?): Entry {

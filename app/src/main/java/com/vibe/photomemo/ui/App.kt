@@ -63,6 +63,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
     var requestedNewSeriesTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImportSeriesId by remember { mutableStateOf<String?>(null) }
     var pendingImportBaseId by remember { mutableStateOf<String?>(null) }
+    var pendingImportNewSeriesTitle by remember { mutableStateOf<String?>(null) }
     var backupVersion by remember { mutableStateOf(0) }
 
     fun tell(text: String) {
@@ -191,9 +192,10 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        vm.go(Screen.Adjust(uri, pendingImportSeriesId, pendingImportBaseId))
+        vm.go(Screen.Adjust(uri, pendingImportSeriesId, pendingImportBaseId, pendingImportNewSeriesTitle))
         pendingImportSeriesId = null
         pendingImportBaseId = null
+        pendingImportNewSeriesTitle = null
     }
 
     val folderLauncher = rememberLauncherForActivityResult(
@@ -243,10 +245,19 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 onOpen = { vm.go(Screen.Detail(it)) },
                 onCapture = { startCapture(null) },
                 onCompare = { startCapture(null, "새 비교 묶음") },
+                onCompareGallery = {
+                    pendingImportSeriesId = null
+                    pendingImportBaseId = null
+                    pendingImportNewSeriesTitle = "새 비교 묶음"
+                    importLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
                 onOpenSeries = { vm.go(Screen.SeriesDetail(it)) },
                 onImport = {
                     pendingImportSeriesId = null
                     pendingImportBaseId = null
+                    pendingImportNewSeriesTitle = null
                     importLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )
@@ -270,6 +281,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                         if (!busy) {
                             busy = true
                             scope.launch {
+                                var nextSeriesId = current.seriesId
                                 try {
                                     val imported = if (baseEntry != null) {
                                         // 기준 사진에 맞춘 정렬값을 저장하므로 원본 사진을 그대로 가져온다.
@@ -280,8 +292,10 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                                             rotate = rotate,
                                             scale = scale,
                                             seriesId = current.seriesId,
+                                            newSeriesTitle = current.newSeriesTitle,
                                         )
                                     }
+                                    nextSeriesId = nextSeriesId ?: imported.firstOrNull()?.seriesId
                                     if (baseEntry != null) {
                                         imported.forEach {
                                             vm.saveAlignment(it, baseEntry.id, offsetX, offsetY, scale, rotate)
@@ -295,7 +309,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                                     tell("가져오기 실패: ${e.message}")
                                 } finally {
                                     busy = false
-                                    vm.go(current.seriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
+                                    vm.go(nextSeriesId?.let { Screen.SeriesDetail(it) } ?: Screen.Home)
                                 }
                             }
                         }
