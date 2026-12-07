@@ -30,6 +30,8 @@ data class Series(
     val id: String,
     val title: String,
     val createdAt: Long,
+    /** 겹쳐보기에서 기준으로 쓸 사진 id. null이면 가장 먼저 찍은 사진을 쓴다. */
+    val baseId: String? = null,
 )
 
 @Serializable
@@ -39,7 +41,11 @@ data class MemoData(
 ) {
     fun seriesOf(id: String?): Series? = series.firstOrNull { it.id == id }
 
-    /** 겹쳐보기·고스트의 기준이 되는, 묶음에서 가장 먼저 찍은 사진. */
-    fun baseOf(seriesId: String?): Entry? =
-        seriesId?.let { id -> entries.filter { it.seriesId == id }.minByOrNull { it.takenAt } }
+    /** 겹쳐보기·고스트의 기준 사진. 사용자가 지정했으면 그 사진, 아니면 가장 먼저 찍은 사진. */
+    fun baseOf(seriesId: String?): Entry? {
+        val id = seriesId ?: return null
+        val members = entries.filter { it.seriesId == id }
+        val chosen = seriesOf(id)?.baseId?.let { baseId -> members.firstOrNull { it.id == baseId } }
+        return chosen ?: members.minByOrNull { it.takenAt }
+    }
 }

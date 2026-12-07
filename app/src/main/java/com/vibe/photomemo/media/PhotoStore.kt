@@ -132,8 +132,10 @@ object PhotoStore {
         // 큰 사진은 표시할 때 필요한 크기로 줄여 디코드해 OOM을 피한다.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        // 긴 변이 3072px을 넘지 않게 줄여 디코드한다(회전 복사본까지 고려한 OOM 방지).
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 4096 || bounds.outHeight / (sample * 2) >= 4096) sample *= 2
+        while (maxDim / sample > 3072) sample *= 2
         val bitmap = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: error("사진을 열 수 없습니다")

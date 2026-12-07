@@ -2,6 +2,7 @@
 
 package com.vibe.photomemo.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -40,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +63,8 @@ fun SeriesDetailScreen(
     onAddGallery: () -> Unit,
     onOpen: (String) -> Unit,
     onDelete: () -> Unit,
+    baseId: String? = null,
+    onSetBase: (String) -> Unit = {},
     onDeleteEntry: (String) -> Unit = {},
     onCompare: (String) -> Unit = {},
 ) {
@@ -132,6 +138,20 @@ fun SeriesDetailScreen(
                                     modifier = Modifier.align(Alignment.TopEnd),
                                 ) {
                                     Icon(Icons.Filled.Delete, contentDescription = "삭제")
+                                }
+                                IconButton(
+                                    onClick = { onSetBase(entry.id) },
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(4.dp)
+                                        .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Star,
+                                        contentDescription = if (entry.id == baseId) "기준 사진" else "기준 사진으로 지정",
+                                        tint = if (entry.id == baseId) MaterialTheme.colorScheme.primary
+                                        else Color.White.copy(alpha = 0.85f),
+                                    )
                                 }
                             }
                             Column(

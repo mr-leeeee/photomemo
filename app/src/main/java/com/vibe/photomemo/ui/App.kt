@@ -448,14 +448,23 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                     val entries = data.entries
                         .filter { it.seriesId == series.id }
                         .sortedBy { it.takenAt }
+                    val base = data.baseOf(series.id)
                     SeriesDetailScreen(
                         series = series,
                         entries = entries,
+                        baseId = base?.id,
+                        onSetBase = { entryId ->
+                            scope.launch {
+                                runCatching { vm.setSeriesBase(series.id, entryId) }
+                                    .onSuccess { tell("기준 사진을 바꿨습니다") }
+                                    .onFailure { tell("기준 변경 실패: ${it.message}") }
+                            }
+                        },
                         onBack = { vm.go(Screen.Home) },
                         onAddCapture = { startCapture(series.id) },
                         onAddGallery = {
                             pendingImportSeriesId = series.id
-                            pendingImportBaseId = entries.firstOrNull()?.id
+                            pendingImportBaseId = base?.id
                             importLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
@@ -485,7 +494,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
                 val members = data.entries
                     .filter { it.seriesId == current.seriesId }
                     .sortedBy { it.takenAt }
-                val base = members.firstOrNull()
+                val base = data.baseOf(current.seriesId)
                 val target = members.firstOrNull { it.id == current.entryId }
                 if (series == null || base == null || target == null) {
                     LaunchedEffect(current.seriesId, current.entryId) { vm.go(Screen.Home) }
@@ -506,9 +515,7 @@ fun App(vm: MemoViewModel, captureRequest: Boolean, onCaptureHandled: () -> Unit
             }
 
             is Screen.Capture -> CaptureScreen(
-                ghost = current.seriesId?.let { id ->
-                    data.entries.filter { it.seriesId == id }.minByOrNull { it.takenAt }
-                },
+                ghost = current.seriesId?.let { id -> data.baseOf(id) },
                 onDone = { name ->
                     finishCapture(name, current.seriesId, current.newSeriesTitle, tagExif = true)
                 },

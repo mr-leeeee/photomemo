@@ -122,6 +122,17 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) { PhotoStore.deleteFiles(context, deleted) }
     }
 
+    /** 비교 묶음의 기준 사진을 지정한다. 이후 겹쳐보기·갤러리 정렬이 이 사진을 기준으로 한다. */
+    suspend fun setSeriesBase(seriesId: String, entryId: String) {
+        mutate { data ->
+            data.copy(
+                series = data.series.map {
+                    if (it.id == seriesId) it.copy(baseId = entryId) else it
+                },
+            ) to Unit
+        }
+    }
+
     suspend fun deleteSeries(seriesId: String) {
         mutate { data ->
             data.copy(
